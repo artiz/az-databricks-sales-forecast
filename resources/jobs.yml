@@ -1,0 +1,71 @@
+# No cluster definitions: on Free Edition every notebook task runs on serverless compute.
+resources:
+  jobs:
+
+    # Full pipeline: raw CSV -> bronze -> silver -> features -> train -> forecast
+    sales_forecast_pipeline:
+      name: sales_forecast_pipeline
+      max_concurrent_runs: 1          # two parallel MERGEs into silver would conflict
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: schema
+          default: ${var.schema}
+      tasks:
+        - task_key: setup
+          notebook_task:
+            notebook_path: ../src/00_setup.py
+
+        - task_key: generate_history
+          depends_on: [{ task_key: setup }]
+          notebook_task:
+            notebook_path: ../src/01_generate_data.py   # mode=init: no-op if data already exists
+
+        - task_key: bronze
+          depends_on: [{ task_key: generate_history }]
+          notebook_task:
+            notebook_path: ../src/02_bronze_autoloader.py
+
+        - task_key: silver
+          depends_on: [{ task_key: bronze }]
+          notebook_task:
+            notebook_path: ../src/03_silver_merge.py
+
+        - task_key: features
+          depends_on: [{ task_key: silver }]
+          notebook_task:
+            notebook_path: ../src/04_features.py
+
+        - task_key: train
+          depends_on: [{ task_key: features }]
+          notebook_task:
+            notebook_path: ../src/05_train.py
+
+        - task_key: predict
+          depends_on: [{ task_key: train }]
+          notebook_task:
+            notebook_path: ../src/06_predict.py
+
+      schedule:
+        quartz_cron_expression: "0 0 6 * * ?"   # daily 06:00
+        timezone_id: Europe/Vienna
+        pause_status: PAUSED
+
+    # Simulates "one more business day": drops a new CSV (plus late corrections)
+    # into the landing volume, then runs the full pipeline on it.
+    sales_simulate_next_day:
+      name: sales_simulate_next_day
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: generate_next_day
+          notebook_task:
+            notebook_path: ../src/01_generate_data.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+              mode: next_day
+
+        - task_key: run_pipeline
+          depends_on: [{ task_key: generate_next_day }]
+          run_job_task:
+            job_id: ${resources.jobs.sales_forecast_pipeline.id}

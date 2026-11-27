@@ -1,0 +1,24 @@
+# Databricks Asset Bundle: daily sales forecast for a Viennese bakery chain
+# Deploy:  databricks bundle deploy
+# Run:     databricks bundle run sales_forecast_pipeline
+bundle:
+  name: sales_forecast
+
+variables:
+  catalog:
+    description: Unity Catalog catalog (Free Edition comes with "workspace")
+    default: workspace
+  schema:
+    description: Schema that holds all tables, the volume and the model
+    default: sales_forecast
+
+include:
+  - resources/*.yml
+
+targets:
+  dev:
+    mode: development       # prefixes job names with [dev <user>] and pauses schedules
+    default: true
+    # Host is taken from your CLI profile (databricks auth login). Or set it here:
+    # workspace:
+    #   host: https://<your-free-edition-workspace>.cloud.databricks.com

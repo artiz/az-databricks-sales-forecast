@@ -1,0 +1,28 @@
+# Databricks bundle: local deployment state and cache
+.databricks/
+
+# Secrets / local config (just in case; .databrickscfg normally lives in ~)
+.env
+.env.*
+.databrickscfg
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Local Spark / MLflow runs, if you ever test outside Databricks
+spark-warehouse/
+metastore_db/
+derby.log
+mlruns/
+mlflow.db
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
